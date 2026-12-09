@@ -1,0 +1,1395 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HydroQuest: Petualangan Siklus Hidrologi Nusantara (v1.0 Final)</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts: Poppins (sesuai prinsip tipografi LK-2) -->
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Poppins', sans-serif;
+            touch-action: manipulation;
+        }
+        /* Palette Ocean Teal sesuai LK-2: #006680, #009688, #E0F7FA, #FFB300 */
+        .bg-ocean-deep { background-color: #031d26; }
+        .bg-ocean-card { background-color: #062b38; }
+        .border-ocean { border-color: rgba(0, 150, 136, 0.35); }
+        .btn-touch { min-width: 48px; min-height: 48px; }
+        canvas {
+            touch-action: none;
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        @keyframes floatTito {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-8px); }
+        }
+        .animate-tito {
+            animation: floatTito 3s ease-in-out infinite;
+        }
+    </style>
+</head>
+<body class="bg-ocean-deep text-slate-100 min-h-screen flex flex-col justify-between select-none overflow-x-hidden">
+
+    <!-- Header / Navigasi Atas -->
+    <header class="w-full bg-[#04232e]/95 border-b border-teal-500/30 px-4 py-3 sticky top-0 z-40 shadow-lg backdrop-blur">
+        <div class="max-w-6xl mx-auto flex flex-wrap justify-between items-center gap-2">
+            <div class="flex items-center gap-3 cursor-pointer" onclick="switchTab('menu')">
+                <!-- Maskot Tito SVG -->
+                <div class="w-11 h-11 rounded-2xl bg-gradient-to-tr from-[#006680] to-[#009688] flex items-center justify-center text-white shadow-md shadow-teal-500/30 border border-cyan-300/30">
+                    <svg class="w-7 h-7" viewBox="0 0 64 64" fill="none">
+                        <path d="M32 6C32 6 12 28 12 42C12 53.0457 20.9543 60 32 60C43.0457 60 52 53.0457 52 42C52 28 32 6 32 6Z" fill="#38BDF8"/>
+                        <path d="M24 38C24 38 22 44 26 48" stroke="#E0F7FA" stroke-width="3" stroke-linecap="round"/>
+                        <circle cx="27" cy="40" r="2.2" fill="#031d26"/>
+                        <circle cx="37" cy="40" r="2.2" fill="#031d26"/>
+                        <path d="M28 45C30 47.5 34 47.5 36 45" stroke="#031d26" stroke-width="2.2" stroke-linecap="round"/>
+                    </svg>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="font-extrabold text-lg leading-none bg-gradient-to-r from-cyan-300 to-teal-300 bg-clip-text text-transparent">HydroQuest</h1>
+                        <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-400/20 text-amber-300 border border-amber-400/30">v1.0 FINAL</span>
+                    </div>
+                    <p class="text-[11px] text-cyan-200/70 mt-0.5">Geografi Kelas X Fase E • UPT SMAN 9 Sidenreng Rappang</p>
+                </div>
+            </div>
+
+            <!-- Kontrol Navigasi & Skor -->
+            <div class="flex items-center gap-2 sm:gap-3 text-xs sm:text-sm font-semibold">
+                <button onclick="openModal('guideModal')" class="btn-touch bg-[#062b38] hover:bg-teal-900/60 px-3 py-2 rounded-xl border border-teal-500/30 text-cyan-200 transition flex items-center gap-1.5" title="Panduan Bermain">
+                    <i class="fa-solid fa-circle-question text-amber-400"></i>
+                    <span class="hidden sm:inline">Panduan</span>
+                </button>
+                <button onclick="openModal('aboutModal')" class="btn-touch bg-[#062b38] hover:bg-teal-900/60 px-3 py-2 rounded-xl border border-teal-500/30 text-cyan-200 transition flex items-center gap-1.5" title="Tentang & Kredit Aset">
+                    <i class="fa-solid fa-circle-info text-teal-400"></i>
+                    <span class="hidden sm:inline">Kredit</span>
+                </button>
+                <div class="bg-[#062b38] px-3 py-2 rounded-xl border border-amber-400/40 flex items-center gap-2 shadow-inner">
+                    <i class="fa-solid fa-trophy text-amber-400"></i>
+                    <span id="globalScore" class="text-amber-300">0 Poin</span>
+                </div>
+                <button onclick="toggleAudio()" id="audioBtn" class="btn-touch bg-[#062b38] hover:bg-teal-900/60 p-2.5 rounded-xl border border-teal-500/30 text-cyan-200 transition" title="Suara On/Off">
+                    <i class="fa-solid fa-volume-high"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Container Utama -->
+    <main class="max-w-6xl w-full mx-auto p-4 sm:p-6 flex-1 flex flex-col justify-center">
+
+        <!-- VIEW 1: MAIN MENU & PETA LEVEL -->
+        <div id="view-menu" class="space-y-6">
+            <!-- Hero Banner dengan Maskot Tito -->
+            <div class="bg-gradient-to-br from-[#006680]/40 via-[#062b38] to-[#009688]/20 border border-teal-400/30 rounded-3xl p-6 sm:p-8 shadow-2xl flex flex-col md:flex-row items-center gap-6">
+                <div class="animate-tito flex-shrink-0 w-24 h-24 sm:w-28 sm:h-28 rounded-3xl bg-gradient-to-b from-cyan-400/20 to-teal-500/20 border border-cyan-300/30 flex items-center justify-center shadow-lg">
+                    <svg class="w-16 h-16 sm:w-20 sm:h-20" viewBox="0 0 64 64" fill="none">
+                        <path d="M32 4C32 4 10 28 10 43C10 55.1503 19.8497 62 32 62C44.1503 62 54 55.1503 54 43C54 28 32 4 32 4Z" fill="#22D3EE"/>
+                        <path d="M22 36C22 36 19 44 24 49" stroke="#E0F7FA" stroke-width="3.5" stroke-linecap="round"/>
+                        <circle cx="26" cy="40" r="2.8" fill="#031d26"/>
+                        <circle cx="38" cy="40" r="2.8" fill="#031d26"/>
+                        <circle cx="27" cy="39" r="0.9" fill="#FFFFFF"/>
+                        <circle cx="39" cy="39" r="0.9" fill="#FFFFFF"/>
+                        <path d="M27 46C30 49.5 34 49.5 37 46" stroke="#031d26" stroke-width="2.5" stroke-linecap="round"/>
+                    </svg>
+                </div>
+                <div class="text-center md:text-left space-y-2.5 flex-1">
+                    <span class="inline-block bg-teal-500/20 text-teal-300 text-xs font-semibold px-3.5 py-1 rounded-full border border-teal-400/30 uppercase tracking-wider">
+                        Petualangan Siklus Hidrologi Nusantara
+                    </span>
+                    <h2 class="text-2xl sm:text-4xl font-extrabold text-white leading-tight">
+                        Jelajahi Siklus Air & Lindungi Daerah Aliran Sungai!
+                    </h2>
+                    <p class="text-cyan-100/80 text-sm sm:text-base leading-relaxed">
+                        Halo! Aku <b>Tito si Tetes Air</b>. Ayo pelajari siklus air (pendek, sedang, panjang), selesaikan studi kasus penyelamatan DAS di Nusantara, dan raih lencana <i>Hydrology Master</i>!
+                    </p>
+                    <!-- Input Nama Siswa (Opsional untuk Sertifikat) -->
+                    <div class="pt-2 flex flex-col sm:flex-row items-center gap-3">
+                        <div class="relative w-full sm:w-72">
+                            <i class="fa-solid fa-user-graduate absolute left-3.5 top-1/2 -translate-y-1/2 text-teal-400 text-sm"></i>
+                            <input type="text" id="studentNameInput" placeholder="Ketik Nama Lengkapmu..." class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-[#031d26] border border-teal-500/40 text-sm text-white placeholder-slate-400 focus:outline-none focus:border-amber-400">
+                        </div>
+                        <button onclick="openResultModal()" class="btn-touch w-full sm:w-auto px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-sm transition flex items-center justify-center gap-2 shadow-md">
+                            <i class="fa-solid fa-award"></i> Lihat Lencana & Sertifikat
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Peta Level (3 Misi Utama) -->
+            <div class="space-y-3">
+                <div class="flex items-center justify-between">
+                    <h3 class="text-base sm:text-lg font-bold text-cyan-200 flex items-center gap-2">
+                        <i class="fa-solid fa-map-location-dot text-amber-400"></i> Peta Misi Pembelajaran
+                    </h3>
+                    <span id="badgeSummaryText" class="text-xs text-teal-300 font-medium">Lencana Terkumpul: 0 / 3</span>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+                    <!-- Level 1: Journey Mode -->
+                    <div onclick="startJourneyGame()" class="group relative bg-ocean-card hover:bg-[#083849] rounded-2xl p-6 border border-cyan-400/30 hover:border-cyan-300 transition cursor-pointer shadow-xl flex flex-col justify-between overflow-hidden">
+                        <div class="absolute -right-6 -bottom-6 w-28 h-28 bg-cyan-400/10 rounded-full group-hover:scale-150 transition duration-500"></div>
+                        <div>
+                            <div class="flex justify-between items-start mb-4">
+                                <div class="w-12 h-12 rounded-2xl bg-cyan-500/20 text-cyan-300 flex items-center justify-center text-2xl group-hover:scale-110 transition">
+                                    <i class="fa-solid fa-cloud-showers-water"></i>
+                                </div>
+                                <span id="status-level1" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700">Level 1</span>
+                            </div>
+                            <h4 class="text-xl font-bold text-white mb-2">Petualangan Siklus (Journey Mode)</h4>
+                            <p class="text-xs sm:text-sm text-cyan-100/75 leading-relaxed">
+                                Kendalikan Tito melewati fase <b>Evaporasi, Transpirasi, Kondensasi, Adveksi, Presipitasi,</b> hingga <b>Infiltrasi</b> dilengkapi narasi konsep siklus pendek, sedang, dan panjang.
+                            </p>
+                        </div>
+                        <div class="mt-6 pt-3 border-t border-teal-500/20 flex items-center justify-between text-cyan-300 font-bold text-sm">
+                            <span>Mulai Simulasi</span>
+                            <i class="fa-solid fa-arrow-right group-hover:translate-x-1 transition"></i>
+                        </div>
+                    </div>
+
+                    <!-- Level 2: Eco-Challenge DAS -->
+                    <div onclick="startEcoGame()" class="group relative bg-ocean-card hover:bg-[#083849] rounded-2xl p-6 border border-emerald-400/30 hover:border-emerald-300 transition cursor-pointer shadow-xl flex flex-col justify-between overflow-hidden">
+                        <div class="absolute -right-6 -bottom-6 w-28 h-28 bg-emerald-400/10 rounded-full group-hover:scale-150 transition duration-500"></div>
+                        <div>
+                            <div class="flex justify-between items-start mb-4">
+                                <div class="w-12 h-12 rounded-2xl bg-emerald-500/20 text-emerald-300 flex items-center justify-center text-2xl group-hover:scale-110 transition">
+                                    <i class="fa-solid fa-tree-city"></i>
+                                </div>
+                                <span id="status-level2" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700">Level 2</span>
+                            </div>
+                            <h4 class="text-xl font-bold text-white mb-2">Misi Penyelamatan DAS (Eco-Challenge)</h4>
+                            <p class="text-xs sm:text-sm text-cyan-100/75 leading-relaxed">
+                                Analisis <b>4 studi kasus nyata</b> alih fungsi lahan hulu, tengah, hingga hilir DAS (termasuk konteks Sulawesi Selatan) dan tentukan solusi mitigasi bencana banjir/kekeringan.
+                            </p>
+                        </div>
+                        <div class="mt-6 pt-3 border-t border-teal-500/20 flex items-center justify-between text-emerald-300 font-bold text-sm">
+                            <span>Ambil Tantangan</span>
+                            <i class="fa-solid fa-arrow-right group-hover:translate-x-1 transition"></i>
+                        </div>
+                    </div>
+
+                    <!-- Level 3: Quiz & Glosarium -->
+                    <div onclick="startQuizGame()" class="group relative bg-ocean-card hover:bg-[#083849] rounded-2xl p-6 border border-amber-400/30 hover:border-amber-300 transition cursor-pointer shadow-xl flex flex-col justify-between overflow-hidden">
+                        <div class="absolute -right-6 -bottom-6 w-28 h-28 bg-amber-400/10 rounded-full group-hover:scale-150 transition duration-500"></div>
+                        <div>
+                            <div class="flex justify-between items-start mb-4">
+                                <div class="w-12 h-12 rounded-2xl bg-amber-500/20 text-amber-300 flex items-center justify-center text-2xl group-hover:scale-110 transition">
+                                    <i class="fa-solid fa-graduation-cap"></i>
+                                </div>
+                                <span id="status-level3" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700">Level 3</span>
+                            </div>
+                            <h4 class="text-xl font-bold text-white mb-2">Kuis Evaluasi & Kamus Hidrologi</h4>
+                            <p class="text-xs sm:text-sm text-cyan-100/75 leading-relaxed">
+                                Kerjakan <b>10 butir soal evaluasi</b> berumpan balik instan mengenai jenis siklus air, faktor geografis, dan konservasi DAS, serta pelajari Kamus Hidrologi lengkap.
+                            </p>
+                        </div>
+                        <div class="mt-6 pt-3 border-t border-teal-500/20 flex items-center justify-between text-amber-300 font-bold text-sm">
+                            <span>Uji Pemahaman</span>
+                            <i class="fa-solid fa-arrow-right group-hover:translate-x-1 transition"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- VIEW 2: JOURNEY CANVAS SIMULATOR -->
+        <div id="view-journey" class="hidden space-y-4">
+            <div class="flex flex-wrap justify-between items-center gap-2 bg-ocean-card p-3.5 rounded-2xl border border-teal-500/30">
+                <button onclick="switchTab('menu')" class="btn-touch text-xs sm:text-sm bg-[#031d26] hover:bg-teal-900/60 px-3.5 py-2 rounded-xl text-cyan-200 border border-teal-500/30 font-semibold">
+                    <i class="fa-solid fa-chevron-left mr-1"></i> Peta Level
+                </button>
+                <div class="text-center">
+                    <div id="journeyPhaseInfo" class="font-bold text-cyan-300 text-sm sm:text-base">Fase 1: Evaporasi Laut & Transpirasi</div>
+                    <div id="journeyPhaseHint" class="text-[11px] text-amber-300">Kumpulkan energi panas matahari agar Tito menguap ke atmosfer!</div>
+                </div>
+                <div class="text-xs bg-[#031d26] px-3 py-1.5 rounded-xl border border-teal-500/30 text-teal-300 font-semibold">
+                    Partikel: <span id="journeyCollectedCount">0/6</span>
+                </div>
+            </div>
+
+            <!-- Panel Penjelasan Konsep Fase Aktif (Hasil Perbaikan LK-5 No. 1) -->
+            <div id="journeyConceptCard" class="bg-[#062b38]/90 border-l-4 border-amber-400 rounded-xl p-3.5 text-xs sm:text-sm text-cyan-100 leading-relaxed shadow">
+                <strong class="text-amber-300"><i class="fa-solid fa-lightbulb mr-1"></i> Konsep Hidrologi:</strong>
+                <span id="journeyConceptText">Radiasi matahari memanaskan permukaan laut (evaporasi) dan daun tumbuhan (transpirasi) sehingga air berubah wujud menjadi uap air yang naik ke atmosfer.</span>
+            </div>
+
+            <!-- Canvas Container -->
+            <div class="relative w-full h-[360px] sm:h-[430px] bg-[#031d26] rounded-2xl overflow-hidden border border-cyan-400/30 shadow-2xl">
+                <canvas id="journeyCanvas"></canvas>
+
+                <!-- Pop-up Overlay Penjelasan & Lanjut Fase -->
+                <div id="journeyOverlay" class="hidden absolute inset-0 bg-[#031d26]/92 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center z-20">
+                    <div id="journeyOverlayContent" class="space-y-4 max-w-lg"></div>
+                </div>
+            </div>
+
+            <!-- Touch Controls & Panduan Tombol -->
+            <div class="flex flex-col sm:flex-row items-center justify-between gap-3 bg-ocean-card p-3 rounded-2xl border border-teal-500/20">
+                <p class="text-xs text-cyan-200/80 text-center sm:text-left">
+                    <i class="fa-solid fa-gamepad text-amber-400 mr-1"></i> Kontrol: Gunakan <b>Tombol Panah / A-W-D</b> di laptop atau <b>Tombol Sentuh</b> di layar HP.
+                </p>
+                <div class="flex justify-center gap-3">
+                    <button id="btnLeft" class="btn-touch w-14 h-14 bg-[#031d26] border border-cyan-400/40 rounded-2xl flex items-center justify-center text-xl text-cyan-300 active:bg-cyan-500 active:text-slate-950 shadow">
+                        <i class="fa-solid fa-arrow-left"></i>
+                    </button>
+                    <button id="btnUp" class="btn-touch w-14 h-14 bg-[#031d26] border border-amber-400/50 rounded-2xl flex items-center justify-center text-xl text-amber-300 active:bg-amber-400 active:text-slate-950 shadow">
+                        <i class="fa-solid fa-arrow-up"></i>
+                    </button>
+                    <button id="btnRight" class="btn-touch w-14 h-14 bg-[#031d26] border border-cyan-400/40 rounded-2xl flex items-center justify-center text-xl text-cyan-300 active:bg-cyan-500 active:text-slate-950 shadow">
+                        <i class="fa-solid fa-arrow-right"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- VIEW 3: ECO CHALLENGE (DAS GUARDIAN) -->
+        <div id="view-eco" class="hidden space-y-5 max-w-4xl mx-auto w-full">
+            <div class="flex justify-between items-center bg-ocean-card p-3.5 rounded-2xl border border-teal-500/30">
+                <button onclick="switchTab('menu')" class="btn-touch text-xs sm:text-sm bg-[#031d26] hover:bg-teal-900/60 px-3.5 py-2 rounded-xl text-cyan-200 border border-teal-500/30 font-semibold">
+                    <i class="fa-solid fa-chevron-left mr-1"></i> Peta Level
+                </button>
+                <span class="font-bold text-emerald-300 text-sm sm:text-base">Misi Penyelamatan DAS</span>
+                <span id="ecoStepCounter" class="text-xs font-semibold bg-[#031d26] px-3 py-1.5 rounded-xl text-emerald-300 border border-emerald-500/30">Kasus 1 dari 4</span>
+            </div>
+
+            <div class="bg-ocean-card border border-emerald-400/30 rounded-3xl p-6 sm:p-7 shadow-2xl space-y-5">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div id="ecoScenarioBadge" class="inline-block bg-emerald-500/15 text-emerald-300 text-xs px-3.5 py-1 rounded-full font-semibold border border-emerald-400/30">
+                        Studi Kasus 1: Hulu DAS
+                    </div>
+                    <span id="ecoRegionTag" class="text-xs text-cyan-200/70"><i class="fa-solid fa-location-dot text-amber-400 mr-1"></i> Zona Pegunungan Hulu</span>
+                </div>
+
+                <h3 id="ecoTitle" class="text-xl sm:text-2xl font-bold text-white">Judul Kasus</h3>
+                <p id="ecoDescription" class="text-cyan-100/85 text-sm sm:text-base leading-relaxed">
+                    Deskripsi kondisi geografis kawasan DAS...
+                </p>
+
+                <!-- Indikator Keseimbangan Hidrologis -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-[#031d26]/80 p-4 rounded-2xl border border-teal-500/25">
+                    <div>
+                        <div class="flex justify-between text-xs mb-1.5">
+                            <span class="text-cyan-200">Daya Resap / Infiltrasi Tanah</span>
+                            <span id="statInfiltration" class="font-bold text-cyan-300">20%</span>
+                        </div>
+                        <div class="w-full h-3 bg-slate-800 rounded-full overflow-hidden">
+                            <div id="barInfiltration" class="h-full bg-cyan-400 transition-all duration-500" style="width: 20%"></div>
+                        </div>
+                    </div>
+                    <div>
+                        <div class="flex justify-between text-xs mb-1.5">
+                            <span class="text-cyan-200">Risiko Bencana Banjir & Erosi</span>
+                            <span id="statRisk" class="font-bold text-rose-400">85%</span>
+                        </div>
+                        <div class="w-full h-3 bg-slate-800 rounded-full overflow-hidden">
+                            <div id="barRisk" class="h-full bg-rose-400 transition-all duration-500" style="width: 85%"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Opsi Solusi -->
+                <div class="space-y-3 pt-1">
+                    <p class="text-xs font-bold text-amber-300 uppercase tracking-wider">Pilih Kebijakan Tata Ruang & Mitigasi Geografis Terbaik:</p>
+                    <div id="ecoOptionsContainer" class="space-y-3"></div>
+                </div>
+
+                <!-- Panel Umpan Balik Interaktif (Pengganti alert() sesuai aturan UI) -->
+                <div id="ecoFeedbackBox" class="hidden rounded-2xl p-4 border space-y-3">
+                    <div id="ecoFeedbackTitle" class="font-bold text-base"></div>
+                    <p id="ecoFeedbackText" class="text-sm leading-relaxed"></p>
+                    <div class="flex justify-end">
+                        <button id="ecoNextBtn" class="btn-touch px-5 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-sm transition">
+                            Lanjut Kasus Berikutnya <i class="fa-solid fa-arrow-right ml-1"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- VIEW 4: QUIZ EVALUASI & KAMUS HIDROLOGI -->
+        <div id="view-quiz" class="hidden space-y-5 max-w-4xl mx-auto w-full">
+            <div class="flex flex-wrap justify-between items-center gap-2 bg-ocean-card p-3.5 rounded-2xl border border-teal-500/30">
+                <button onclick="switchTab('menu')" class="btn-touch text-xs sm:text-sm bg-[#031d26] hover:bg-teal-900/60 px-3.5 py-2 rounded-xl text-cyan-200 border border-teal-500/30 font-semibold">
+                    <i class="fa-solid fa-chevron-left mr-1"></i> Peta Level
+                </button>
+                <div class="flex gap-2">
+                    <button onclick="toggleQuizSubTab('quiz')" id="tabBtnQuiz" class="btn-touch text-xs sm:text-sm px-4 py-2 rounded-xl bg-amber-400 text-slate-950 font-bold">
+                        <i class="fa-solid fa-list-check mr-1"></i> Kuis Evaluasi (10 Soal)
+                    </button>
+                    <button onclick="toggleQuizSubTab('glosarium')" id="tabBtnGlosarium" class="btn-touch text-xs sm:text-sm px-4 py-2 rounded-xl bg-[#031d26] text-cyan-200 border border-teal-500/30 font-semibold">
+                        <i class="fa-solid fa-book-atlas mr-1"></i> Kamus Hidrologi
+                    </button>
+                </div>
+            </div>
+
+            <!-- Subview: Kuis Evaluasi -->
+            <div id="quiz-subview-quiz" class="bg-ocean-card border border-amber-400/30 rounded-3xl p-6 sm:p-7 shadow-2xl space-y-5">
+                <div class="flex justify-between items-center">
+                    <span id="quizQuestionCount" class="text-xs font-bold text-amber-300 bg-amber-400/15 px-3.5 py-1 rounded-full border border-amber-400/30">
+                        Soal 1 dari 10
+                    </span>
+                    <span id="quizTimer" class="text-xs sm:text-sm font-mono text-cyan-200 bg-[#031d26] px-3 py-1 rounded-xl border border-teal-500/30">
+                        <i class="fa-regular fa-clock text-amber-400 mr-1"></i> 35s
+                    </span>
+                </div>
+
+                <h3 id="quizQuestionText" class="text-base sm:text-xl font-bold text-white leading-relaxed">
+                    Teks Pertanyaan Kuis...
+                </h3>
+
+                <div id="quizOptions" class="space-y-3"></div>
+
+                <!-- Umpan Balik Jawaban Kuis (Tanpa alert) -->
+                <div id="quizFeedbackBox" class="hidden rounded-2xl p-4 border space-y-3">
+                    <div id="quizFeedbackTitle" class="font-bold text-base"></div>
+                    <p id="quizFeedbackExplanation" class="text-sm leading-relaxed"></p>
+                    <div class="flex justify-end">
+                        <button id="quizNextBtn" class="btn-touch px-5 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-sm transition">
+                            Soal Berikutnya <i class="fa-solid fa-arrow-right ml-1"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Subview: Kamus Hidrologi & Jenis Siklus Air -->
+            <div id="quiz-subview-glosarium" class="hidden bg-ocean-card border border-teal-500/30 rounded-3xl p-6 shadow-2xl space-y-5 max-h-[540px] overflow-y-auto">
+                <div>
+                    <h3 class="text-lg sm:text-xl font-bold text-white flex items-center gap-2">
+                        <i class="fa-solid fa-book-bookmark text-cyan-400"></i> Kamus Hidrologi & Jenis Siklus Air
+                    </h3>
+                    <p class="text-xs text-cyan-200/75 mt-1">Ringkasan konsep kunci Geografi Kelas X (Fase E) sebagai bekal menyelesaikan misi.</p>
+                </div>
+
+                <!-- 3 Jenis Siklus Air -->
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs sm:text-sm">
+                    <div class="p-4 bg-[#031d26] rounded-2xl border border-cyan-500/30">
+                        <div class="font-bold text-cyan-300 mb-1">1. Siklus Pendek (Kecil)</div>
+                        <p class="text-cyan-100/80">Air laut menguap (evaporasi) $\rightarrow$ mengalami kondensasi menjadi awan $\rightarrow$ turun sebagai hujan (presipitasi) langsung di atas permukaan laut.</p>
+                    </div>
+                    <div class="p-4 bg-[#031d26] rounded-2xl border border-teal-500/30">
+                        <div class="font-bold text-teal-300 mb-1">2. Siklus Sedang</div>
+                        <p class="text-cyan-100/80">Air laut menguap $\rightarrow$ terbawa angin (adveksi) ke daratan $\rightarrow$ hujan di daratan $\rightarrow$ mengalir kembali ke laut melalui sungai (*runoff*) dan air tanah.</p>
+                    </div>
+                    <div class="p-4 bg-[#031d26] rounded-2xl border border-amber-500/30">
+                        <div class="font-bold text-amber-300 mb-1">3. Siklus Panjang (Besar)</div>
+                        <p class="text-cyan-100/80">Uap air laut terbawa ke pegunungan tinggi $\rightarrow$ mengalami sublimasi/kristalisasi menjadi salju/es $\rightarrow$ membentuk gletser $\rightarrow$ mencair dan mengalir ke sungai hingga laut.</p>
+                    </div>
+                </div>
+
+                <!-- Istilah Proses Hidrologi -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs sm:text-sm">
+                    <div class="p-3.5 bg-[#031d26]/90 rounded-xl border border-slate-800">
+                        <span class="font-bold text-cyan-400">Evaporasi:</span> Penguapan air dari permukaan laut, danau, atau sungai ke atmosfer akibat energi panas matahari.
+                    </div>
+                    <div class="p-3.5 bg-[#031d26]/90 rounded-xl border border-slate-800">
+                        <span class="font-bold text-emerald-400">Transpirasi:</span> Pelepasan uap air dari jaringan tumbuhan (stomata daun) ke atmosfer.
+                    </div>
+                    <div class="p-3.5 bg-[#031d26]/90 rounded-xl border border-slate-800">
+                        <span class="font-bold text-sky-400">Evapotranspirasi:</span> Gabungan proses evaporasi permukaan tanah/air dan transpirasi vegetasi.
+                    </div>
+                    <div class="p-3.5 bg-[#031d26]/90 rounded-xl border border-slate-800">
+                        <span class="font-bold text-blue-400">Kondensasi:</span> Pendinginan uap air di atmosfer hingga berubah menjadi titik-titik air pembentuk awan.
+                    </div>
+                    <div class="p-3.5 bg-[#031d26]/90 rounded-xl border border-slate-800">
+                        <span class="font-bold text-amber-400">Adveksi:</span> Pergerakan awan atau massa uap air secara horizontal akibat tiupan angin.
+                    </div>
+                    <div class="p-3.5 bg-[#031d26]/90 rounded-xl border border-slate-800">
+                        <span class="font-bold text-indigo-400">Infiltrasi & Perkolasi:</span> Infiltrasi adalah peresapan air ke lapisan tanah atas, sedangkan perkolasi adalah gerakan air lebih dalam menuju akuifer air tanah.
+                    </div>
+                    <div class="p-3.5 bg-[#031d26]/90 rounded-xl border border-slate-800">
+                        <span class="font-bold text-rose-400">Runoff (Limpasan Permukaan):</span> Aliran air hujan di atas permukaan tanah menuju sungai karena tanah jenuh atau tertutup beton/aspal.
+                    </div>
+                    <div class="p-3.5 bg-[#031d26]/90 rounded-xl border border-slate-800">
+                        <span class="font-bold text-teal-400">Intersepsi:</span> Tertahannya air hujan sementara oleh tajuk/dedaunan pohon sebelum jatuh ke permukaan tanah.
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- MODAL PANDUAN BERMAIN -->
+    <div id="guideModal" class="hidden fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-ocean-card border border-teal-400/40 rounded-3xl max-w-lg w-full p-6 space-y-4 shadow-2xl">
+            <div class="flex justify-between items-center border-b border-teal-500/20 pb-3">
+                <h3 class="text-lg font-bold text-white"><i class="fa-solid fa-compass text-amber-400 mr-2"></i>Panduan Bermain HydroQuest</h3>
+                <button onclick="closeModal('guideModal')" class="btn-touch text-slate-400 hover:text-white"><i class="fa-solid fa-xmark text-xl"></i></button>
+            </div>
+            <ol class="list-decimal list-inside space-y-2.5 text-xs sm:text-sm text-cyan-100/90 leading-relaxed">
+                <li>Ketik <b>Nama Lengkapmu</b> di halaman awal agar tercatat pada Sertifikat Digital.</li>
+                <li>Pilih <b>Level 1 (Petualangan Siklus)</b> untuk menggerakkan Tito melewati fase evaporasi, kondensasi, presipitasi, dan infiltrasi.</li>
+                <li>Lanjutkan ke <b>Level 2 (Misi Penyelamatan DAS)</b> untuk memecahkan 4 studi kasus banjir, erosi, dan resapan air.</li>
+                <li>Selesaikan <b>Level 3 (Kuis Evaluasi 10 Soal)</b> serta pelajari <b>Kamus Hidrologi</b> untuk mengumpulkan poin tertinggi.</li>
+                <li>Buka menu <b>Lencana & Sertifikat</b> untuk melihat rekap capaian dan mengunduh bukti kelulusanmu.</li>
+            </ol>
+            <div class="pt-2 flex justify-end">
+                <button onclick="closeModal('guideModal')" class="btn-touch px-5 py-2.5 rounded-xl bg-amber-400 text-slate-950 font-bold text-sm">Siap Bermain!</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL KREDIT & HAK CIPTA ASET (Sesuai LK-5 No. 6) -->
+    <div id="aboutModal" class="hidden fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-ocean-card border border-teal-400/40 rounded-3xl max-w-lg w-full p-6 space-y-4 shadow-2xl">
+            <div class="flex justify-between items-center border-b border-teal-500/20 pb-3">
+                <h3 class="text-lg font-bold text-white"><i class="fa-solid fa-shield-halved text-teal-400 mr-2"></i>Informasi Karya & Hak Cipta Aset</h3>
+                <button onclick="closeModal('aboutModal')" class="btn-touch text-slate-400 hover:text-white"><i class="fa-solid fa-xmark text-xl"></i></button>
+            </div>
+            <div class="space-y-2.5 text-xs sm:text-sm text-cyan-100/90 leading-relaxed">
+                <p><b>Pengembang:</b> Nuraeni, S.Pd.Gr. — UPT SMAN 9 Sidenreng Rappang (Program 10.000 Karya Digital Guru Sulawesi Selatan 2026).</p>
+                <p><b>Konten Materi, Soal & Studi Kasus:</b> Hak Cipta Guru, disusun berdasarkan Capaian Pembelajaran & Tujuan Pembelajaran Geografi Kelas X (Fase E) dengan dukungan kurasi berbantuan Gemini AI.</p>
+                <p><b>Visual & Maskot "Tito":</b> Aset vektor SVG orisinal & palet tema <i>Ocean Teal</i> dirancang khusus untuk keterbacaan di HP dan laptop.</p>
+                <p><b>Audio & Tipografi:</b> Efek suara sintetis Web Audio API bebas royalti serta font <i>Poppins</i> (SIL Open Font License) & ikon <i>Font Awesome</i>.</p>
+            </div>
+            <div class="pt-2 flex justify-end">
+                <button onclick="closeModal('aboutModal')" class="btn-touch px-5 py-2.5 rounded-xl bg-teal-500 text-slate-950 font-bold text-sm">Tutup</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL REKAPITULASI LENCANA & SERTIFIKAT DIGITAL (Hasil Perbaikan LK-5 No. 1) -->
+    <div id="resultModal" class="hidden fixed inset-0 bg-black/85 backdrop-blur-md z-50 flex items-center justify-center p-4">
+        <div class="bg-ocean-card border-2 border-amber-400/60 rounded-3xl max-w-xl w-full p-6 sm:p-7 space-y-5 shadow-2xl text-center max-h-[92vh] overflow-y-auto">
+            <div class="inline-flex items-center gap-2 px-4 py-1 rounded-full bg-amber-400/20 text-amber-300 border border-amber-400/40 text-xs font-bold uppercase tracking-wider">
+                <i class="fa-solid fa-certificate"></i> Rekapitulasi Capaian & Sertifikat
+            </div>
+
+            <div class="space-y-1">
+                <p class="text-xs text-cyan-200/75">Diberikan kepada:</p>
+                <h3 id="certStudentName" class="text-2xl font-extrabold text-white">Penjelajah Hidrologi</h3>
+                <p class="text-xs text-teal-300">Peserta Didik Geografi Kelas X (Fase E) • UPT SMAN 9 Sidenreng Rappang</p>
+            </div>
+
+            <!-- Kartu Skor & Predikat -->
+            <div class="bg-[#031d26] rounded-2xl p-4 border border-teal-500/30 grid grid-cols-2 gap-4">
+                <div>
+                    <div class="text-xs text-slate-400">Total Skor Akhir</div>
+                    <div id="certTotalScore" class="text-2xl sm:text-3xl font-extrabold text-amber-400">0</div>
+                </div>
+                <div>
+                    <div class="text-xs text-slate-400">Predikat Penguasaan</div>
+                    <div id="certRank" class="text-base sm:text-lg font-bold text-cyan-300 mt-1">Pemula Air</div>
+                </div>
+            </div>
+
+            <!-- 3 Lencana Pencapaian -->
+            <div class="space-y-2 text-left">
+                <p class="text-xs font-bold text-cyan-200 uppercase tracking-wider">Lencana Pencapaian (Badges):</p>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-center text-xs">
+                    <div id="badge1Card" class="p-3 rounded-2xl bg-[#031d26] border border-slate-700 opacity-50">
+                        <i class="fa-solid fa-droplet text-2xl text-cyan-400 mb-1"></i>
+                        <div class="font-bold text-white">Cycle Explorer</div>
+                        <div class="text-[10px] text-slate-400">Tuntaskan Level 1</div>
+                    </div>
+                    <div id="badge2Card" class="p-3 rounded-2xl bg-[#031d26] border border-slate-700 opacity-50">
+                        <i class="fa-solid fa-shield-heart text-2xl text-emerald-400 mb-1"></i>
+                        <div class="font-bold text-white">DAS Guardian</div>
+                        <div class="text-[10px] text-slate-400">Tuntaskan Level 2</div>
+                    </div>
+                    <div id="badge3Card" class="p-3 rounded-2xl bg-[#031d26] border border-slate-700 opacity-50">
+                        <i class="fa-solid fa-crown text-2xl text-amber-400 mb-1"></i>
+                        <div class="font-bold text-white">Hydrology Master</div>
+                        <div class="text-[10px] text-slate-400">Tuntaskan Kuis Level 3</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Refleksi Singkat Siswa (Sesuai LK-2 No. 2) -->
+            <div class="text-left space-y-1.5">
+                <label class="text-xs font-semibold text-cyan-200">Refleksi Belajar Singkat:</label>
+                <textarea id="reflectionInput" rows="2" placeholder="Tuliskan satu hal baru yang kamu pahami tentang siklus air & pelestarian DAS..." class="w-full p-2.5 rounded-xl bg-[#031d26] border border-teal-500/30 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-400"></textarea>
+            </div>
+
+            <div class="flex flex-wrap justify-center gap-3 pt-1">
+                <button onclick="downloadCertificatePNG()" class="btn-touch px-5 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-sm transition flex items-center gap-2">
+                    <i class="fa-solid fa-download"></i> Unduh Sertifikat (PNG)
+                </button>
+                <button onclick="closeModal('resultModal')" class="btn-touch px-5 py-2.5 rounded-xl bg-[#031d26] hover:bg-teal-900/60 text-cyan-200 border border-teal-500/30 font-semibold text-sm">
+                    Tutup
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="w-full border-t border-teal-500/20 py-3 px-4 text-center text-xs text-cyan-200/60 bg-[#04232e]">
+        <p>HydroQuest v1.0 © 2026 • Nuraeni, S.Pd.Gr. (UPT SMAN 9 Sidenreng Rappang) • Program 10.000 Karya Digital Guru Sulsel</p>
+    </footer>
+
+    <!-- Audio Effects Controller (Web Audio API) -->
+    <script>
+        let audioCtx = null;
+        let isAudioMuted = false;
+
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+        }
+
+        function playSound(type) {
+            if (isAudioMuted) return;
+            try {
+                initAudio();
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                const now = audioCtx.currentTime;
+
+                if (type === 'collect') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(523.25, now);
+                    osc.frequency.exponentialRampToValueAtTime(880, now + 0.14);
+                    gain.gain.setValueAtTime(0.22, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.14);
+                    osc.start(now);
+                    osc.stop(now + 0.14);
+                } else if (type === 'correct') {
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(440, now);
+                    osc.frequency.setValueAtTime(554.37, now + 0.1);
+                    osc.frequency.setValueAtTime(659.25, now + 0.2);
+                    gain.gain.setValueAtTime(0.2, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.35);
+                    osc.start(now);
+                    osc.stop(now + 0.35);
+                } else if (type === 'wrong') {
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(220, now);
+                    osc.frequency.linearRampToValueAtTime(120, now + 0.22);
+                    gain.gain.setValueAtTime(0.22, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.22);
+                    osc.start(now);
+                    osc.stop(now + 0.22);
+                }
+            } catch (e) {
+                // Abaikan jika browser membatasi autoplay audio
+            }
+        }
+
+        function toggleAudio() {
+            isAudioMuted = !isAudioMuted;
+            const btn = document.getElementById('audioBtn');
+            btn.innerHTML = isAudioMuted ?
+                '<i class="fa-solid fa-volume-xmark text-rose-400"></i>' :
+                '<i class="fa-solid fa-volume-high text-cyan-200"></i>';
+        }
+    </script>
+
+    <!-- Game Logic Scripts -->
+    <script>
+        let globalScore = 0;
+        const progressState = {
+            level1Done: false,
+            level2Done: false,
+            level3Done: false
+        };
+
+        function updateGlobalScore(val) {
+            globalScore += val;
+            if (globalScore < 0) globalScore = 0;
+            document.getElementById('globalScore').innerText = `${globalScore} Poin`;
+        }
+
+        function updateBadgesUI() {
+            let count = 0;
+            if (progressState.level1Done) {
+                count++;
+                document.getElementById('status-level1').innerHTML = '<i class="fa-solid fa-check text-emerald-400 mr-1"></i>Selesai';
+                document.getElementById('badge1Card').classList.remove('opacity-50', 'border-slate-700');
+                document.getElementById('badge1Card').classList.add('border-cyan-400', 'bg-cyan-950/40');
+            }
+            if (progressState.level2Done) {
+                count++;
+                document.getElementById('status-level2').innerHTML = '<i class="fa-solid fa-check text-emerald-400 mr-1"></i>Selesai';
+                document.getElementById('badge2Card').classList.remove('opacity-50', 'border-slate-700');
+                document.getElementById('badge2Card').classList.add('border-emerald-400', 'bg-emerald-950/40');
+            }
+            if (progressState.level3Done) {
+                count++;
+                document.getElementById('status-level3').innerHTML = '<i class="fa-solid fa-check text-emerald-400 mr-1"></i>Selesai';
+                document.getElementById('badge3Card').classList.remove('opacity-50', 'border-slate-700');
+                document.getElementById('badge3Card').classList.add('border-amber-400', 'bg-amber-950/40');
+            }
+            document.getElementById('badgeSummaryText').innerText = `Lencana Terkumpul: ${count} / 3`;
+        }
+
+        function switchTab(viewId) {
+            ['menu', 'journey', 'eco', 'quiz'].forEach(id => {
+                document.getElementById(`view-${id}`).classList.add('hidden');
+            });
+            document.getElementById(`view-${viewId}`).classList.remove('hidden');
+            clearInterval(quizTimerInterval);
+            if (viewId !== 'journey') {
+                stopJourneyLoop();
+            }
+        }
+
+        function openModal(id) {
+            document.getElementById(id).classList.remove('hidden');
+        }
+
+        function closeModal(id) {
+            document.getElementById(id).classList.add('hidden');
+        }
+
+        // ==========================================
+        // 1. JOURNEY SIMULATOR SYSTEM (LEVEL 1)
+        // ==========================================
+        const canvas = document.getElementById('journeyCanvas');
+        const ctx = canvas.getContext('2d');
+
+        let animationFrameId = null;
+        let journeyState = {
+            phase: 1,
+            playerX: 100,
+            playerY: 300,
+            radius: 14,
+            items: []
+        };
+
+        const keys = { left: false, right: false, up: false };
+
+        function resizeCanvas() {
+            if (!canvas.parentElement) return;
+            canvas.width = canvas.parentElement.clientWidth;
+            canvas.height = canvas.parentElement.clientHeight;
+        }
+        window.addEventListener('resize', resizeCanvas);
+
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keys.left = true;
+            if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') keys.right = true;
+            if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') keys.up = true;
+        });
+
+        window.addEventListener('keyup', (e) => {
+            if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keys.left = false;
+            if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') keys.right = false;
+            if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') keys.up = false;
+        });
+
+        // Touch & Mouse controls untuk responsivitas HP & Laptop
+        function bindControlBtn(btnId, keyName) {
+            const btn = document.getElementById(btnId);
+            btn.addEventListener('touchstart', (e) => { e.preventDefault(); keys[keyName] = true; });
+            btn.addEventListener('touchend', (e) => { e.preventDefault(); keys[keyName] = false; });
+            btn.addEventListener('mousedown', () => { keys[keyName] = true; });
+            btn.addEventListener('mouseup', () => { keys[keyName] = false; });
+            btn.addEventListener('mouseleave', () => { keys[keyName] = false; });
+        }
+        bindControlBtn('btnLeft', 'left');
+        bindControlBtn('btnRight', 'right');
+        bindControlBtn('btnUp', 'up');
+
+        function startJourneyGame() {
+            switchTab('journey');
+            resizeCanvas();
+            initJourneyPhase(1);
+        }
+
+        function initJourneyPhase(phaseNum) {
+            journeyState.phase = phaseNum;
+            journeyState.playerX = 75;
+            journeyState.items = [];
+
+            const infoElem = document.getElementById('journeyPhaseInfo');
+            const hintElem = document.getElementById('journeyPhaseHint');
+            const conceptElem = document.getElementById('journeyConceptText');
+            document.getElementById('journeyOverlay').classList.add('hidden');
+            document.getElementById('journeyCollectedCount').innerText = '0/6';
+
+            const spacing = Math.max(45, (canvas.width - 180) / 6);
+
+            if (phaseNum === 1) {
+                journeyState.playerY = canvas.height - 95;
+                infoElem.innerText = "Fase 1: Evaporasi Laut & Transpirasi Vegetasi";
+                hintElem.innerText = "Tekan Atas/Kanan untuk menyerap energi surya dan naik ke atmosfer!";
+                conceptElem.innerText = "Radiasi matahari memanaskan permukaan laut (evaporasi) serta daun pepohonan (transpirasi) sehingga molekul air berubah menjadi uap air yang bergerak naik ke atmosfer.";
+                for (let i = 0; i < 6; i++) {
+                    journeyState.items.push({
+                        x: 130 + i * spacing,
+                        y: canvas.height - 135 - (i % 3) * 45,
+                        type: 'sun_heat',
+                        collected: false
+                    });
+                }
+            } else if (phaseNum === 2) {
+                journeyState.playerY = 110;
+                infoElem.innerText = "Fase 2: Kondensasi & Adveksi (Pergerakan Awan ke Daratan)";
+                hintElem.innerText = "Kumpulkan inti kondensasi saat angin membawa awan menuju pegunungan!";
+                conceptElem.innerText = "Pada ketinggian tertentu suhu udara menurun sehingga uap air mengalami kondensasi menjadi titik air pembentuk awan, lalu angin menggerakkannya ke daratan (adveksi) pada siklus sedang & panjang.";
+                for (let i = 0; i < 6; i++) {
+                    journeyState.items.push({
+                        x: 130 + i * spacing,
+                        y: 75 + (i % 2) * 55,
+                        type: 'cloud_particle',
+                        collected: false
+                    });
+                }
+            } else if (phaseNum === 3) {
+                journeyState.playerY = 95;
+                infoElem.innerText = "Fase 3: Presipitasi (Hujan) & Infiltrasi Tanah Bervegetasi";
+                hintElem.innerText = "Turun sebagai tetes hujan menuju zona resapan akar pepohonan!";
+                conceptElem.innerText = "Awan yang jenuh menjatuhkan presipitasi (hujan). Pada lahan bervegetasi baik, air hujan meresap ke pori-pori tanah (infiltrasi) dan mengisi cadangan air tanah (perkolasi), bukan menjadi banjir limpasan.";
+                for (let i = 0; i < 6; i++) {
+                    journeyState.items.push({
+                        x: 130 + i * spacing,
+                        y: canvas.height - 110 - (i % 2) * 35,
+                        type: 'infiltrate_point',
+                        collected: false
+                    });
+                }
+            }
+
+            stopJourneyLoop();
+            journeyLoop();
+        }
+
+        function stopJourneyLoop() {
+            if (animationFrameId) {
+                cancelAnimationFrame(animationFrameId);
+                animationFrameId = null;
+            }
+        }
+
+        function journeyLoop() {
+            updateJourney();
+            renderJourney();
+            animationFrameId = requestAnimationFrame(journeyLoop);
+        }
+
+        function updateJourney() {
+            const speed = 4.2;
+            if (keys.left && journeyState.playerX > journeyState.radius + 10) journeyState.playerX -= speed;
+            if (keys.right && journeyState.playerX < canvas.width - journeyState.radius - 10) journeyState.playerX += speed;
+
+            if (journeyState.phase === 1) {
+                if (keys.up) journeyState.playerY -= speed;
+                else journeyState.playerY += 1.4;
+                if (journeyState.playerY > canvas.height - 70) journeyState.playerY = canvas.height - 70;
+                if (journeyState.playerY < 60) journeyState.playerY = 60;
+            } else if (journeyState.phase === 2) {
+                if (keys.up && journeyState.playerY > 45) journeyState.playerY -= speed;
+                else if (!keys.up && journeyState.playerY < 195) journeyState.playerY += 1.8;
+            } else if (journeyState.phase === 3) {
+                journeyState.playerY += 2.2;
+                if (keys.up) journeyState.playerY -= 4.2;
+                if (journeyState.playerY > canvas.height - 55) journeyState.playerY = canvas.height - 55;
+                if (journeyState.playerY < 50) journeyState.playerY = 50;
+            }
+
+            let collectedCount = 0;
+            journeyState.items.forEach(item => {
+                if (!item.collected) {
+                    const dist = Math.hypot(journeyState.playerX - item.x, journeyState.playerY - item.y);
+                    if (dist < journeyState.radius + 18) {
+                        item.collected = true;
+                        playSound('collect');
+                        updateGlobalScore(15);
+                        collectedCount++;
+                    }
+                } else {
+                    collectedCount++;
+                }
+            });
+
+            document.getElementById('journeyCollectedCount').innerText = `${collectedCount}/${journeyState.items.length}`;
+
+            if (collectedCount === journeyState.items.length) {
+                stopJourneyLoop();
+                playSound('correct');
+                if (journeyState.phase === 1) {
+                    showJourneyModal(
+                        "Fase 1 Berhasil: Uap Air Naik!",
+                        "Energi panas matahari memicu evaporasi di laut dan transpirasi di hutan. Uap air siap mengalami pendinginan di atmosfer.",
+                        "Lanjut ke Fase 2 (Kondensasi)",
+                        () => initJourneyPhase(2)
+                    );
+                } else if (journeyState.phase === 2) {
+                    showJourneyModal(
+                        "Fase 2 Berhasil: Awan Terbentuk!",
+                        "Uap air berkondensasi menjadi awan dan terdorong angin (adveksi) menuju wilayah daratan serta pegunungan.",
+                        "Lanjut ke Fase 3 (Presipitasi)",
+                        () => initJourneyPhase(3)
+                    );
+                } else {
+                    progressState.level1Done = true;
+                    updateBadgesUI();
+                    showJourneyModal(
+                        "Misi Level 1 Tuntas! Lencana Cycle Explorer Diraih",
+                        "Hebat! Tito telah menuntaskan siklus hidrologi dari evaporasi hingga infiltrasi air tanah. Lanjutkan ke Level 2 untuk menyelamatkan Daerah Aliran Sungai!",
+                        "Lanjut ke Level 2 (Misi DAS)",
+                        () => startEcoGame()
+                    );
+                }
+            }
+        }
+
+        function renderJourney() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Background Langit Ocean Teal
+            const skyGrad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+            skyGrad.addColorStop(0, '#04232e');
+            skyGrad.addColorStop(0.55, '#0b3b4c');
+            skyGrad.addColorStop(1, '#006680');
+            ctx.fillStyle = skyGrad;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // Matahari
+            ctx.fillStyle = '#FFB300';
+            ctx.beginPath();
+            ctx.arc(58, 55, 26, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Laut (Kiri Bawah)
+            ctx.fillStyle = '#0284c7';
+            ctx.fillRect(0, canvas.height - 75, canvas.width * 0.35, 75);
+
+            // Daratan & Pegunungan (Kanan Bawah)
+            ctx.fillStyle = '#0f766e';
+            ctx.beginPath();
+            ctx.moveTo(canvas.width * 0.35, canvas.height - 75);
+            ctx.lineTo(canvas.width * 0.78, canvas.height - 145);
+            ctx.lineTo(canvas.width, canvas.height - 115);
+            ctx.lineTo(canvas.width, canvas.height);
+            ctx.lineTo(canvas.width * 0.35, canvas.height);
+            ctx.fill();
+
+            // Label Zona Geografis
+            ctx.fillStyle = 'rgba(224, 247, 250, 0.75)';
+            ctx.font = '600 11px Poppins, sans-serif';
+            ctx.fillText('LAUT (Evaporasi)', 18, canvas.height - 25);
+            ctx.fillText('DARATAN & HUTAN DAS (Infiltrasi)', canvas.width * 0.45, canvas.height - 25);
+
+            // Partikel Target
+            journeyState.items.forEach(item => {
+                if (!item.collected) {
+                    ctx.save();
+                    if (item.type === 'sun_heat') {
+                        ctx.fillStyle = '#FFB300';
+                        ctx.beginPath();
+                        ctx.arc(item.x, item.y, 11, 0, Math.PI * 2);
+                        ctx.fill();
+                    } else if (item.type === 'cloud_particle') {
+                        ctx.fillStyle = '#E0F7FA';
+                        ctx.beginPath();
+                        ctx.arc(item.x, item.y, 13, 0, Math.PI * 2);
+                        ctx.fill();
+                    } else {
+                        ctx.fillStyle = '#34d399';
+                        ctx.beginPath();
+                        ctx.arc(item.x, item.y, 10, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                    ctx.restore();
+                }
+            });
+
+            // Karakter Tito si Tetes Air
+            ctx.save();
+            ctx.fillStyle = journeyState.phase === 2 ? '#E0F7FA' : '#38bdf8';
+            ctx.shadowColor = '#22d3ee';
+            ctx.shadowBlur = 12;
+            ctx.beginPath();
+            ctx.arc(journeyState.playerX, journeyState.playerY, journeyState.radius, 0, Math.PI);
+            ctx.quadraticCurveTo(
+                journeyState.playerX - journeyState.radius,
+                journeyState.playerY - journeyState.radius,
+                journeyState.playerX,
+                journeyState.playerY - journeyState.radius * 1.8
+            );
+            ctx.quadraticCurveTo(
+                journeyState.playerX + journeyState.radius,
+                journeyState.playerY - journeyState.radius,
+                journeyState.playerX + journeyState.radius,
+                journeyState.playerY
+            );
+            ctx.fill();
+            ctx.restore();
+        }
+
+        function showJourneyModal(title, body, btnText, callback) {
+            const overlay = document.getElementById('journeyOverlay');
+            const content = document.getElementById('journeyOverlayContent');
+            content.innerHTML = `
+                <div class="w-14 h-14 mx-auto rounded-2xl bg-amber-400/20 text-amber-300 flex items-center justify-center text-2xl border border-amber-400/40">
+                    <i class="fa-solid fa-sparkles"></i>
+                </div>
+                <h3 class="text-xl sm:text-2xl font-bold text-white">${title}</h3>
+                <p class="text-cyan-100/85 text-xs sm:text-sm leading-relaxed">${body}</p>
+                <button id="journeyModalBtn" class="btn-touch bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold px-6 py-2.5 rounded-xl text-sm transition shadow-lg">
+                    ${btnText}
+                </button>
+            `;
+            overlay.classList.remove('hidden');
+            document.getElementById('journeyModalBtn').onclick = () => {
+                overlay.classList.add('hidden');
+                callback();
+            };
+        }
+
+        // ==========================================
+        // 2. ECO CHALLENGE DAS SYSTEM (4 STUDI KASUS)
+        // ==========================================
+        const ecoScenarios = [
+            {
+                title: "Alih Fungsi Hutan Tutupan di Hulu DAS",
+                badge: "Studi Kasus 1: Zona Hulu DAS",
+                region: "Kawasan Pegunungan Hulu Sulawesi Selatan",
+                desc: "Pembukaan lahan tanpa konservasi di lereng hulu mengurangi tutupan vegetasi. Saat curah hujan tinggi, intersepsi dan infiltrasi menurun drastis sehingga debit sungai meluap ke hilir.",
+                infiltrate: 20,
+                risk: 85,
+                options: [
+                    {
+                        text: "Melakukan reboisasi tanaman berakar kuat dan menerapkan terasering lereng",
+                        correct: true,
+                        infilChange: 55,
+                        riskChange: -60,
+                        feedback: "Tepat sekali! Tajuk pohon meningkatkan intersepsi hujan, sedangkan perakaran dan terasering memperbesar infiltrasi serta menahan erosi tanah."
+                    },
+                    {
+                        text: "Memperluas pembukaan lereng curam untuk bangunan permanen tanpa drainase",
+                        correct: false,
+                        infilChange: -10,
+                        riskChange: 12,
+                        feedback: "Kurang tepat. Permukaan kedap air di lereng curam memperbesar limpasan permukaan (runoff) dan memicu banjir bandang serta longsor."
+                    }
+                ]
+            },
+            {
+                title: "Berkurangnya Area Resapan di Tengah DAS",
+                badge: "Studi Kasus 2: Zona Tengah DAS",
+                region: "Kawasan Permukiman & Perkotaan",
+                desc: "Permukaan tanah di kawasan permukiman padat tertutup aspal dan beton. Ketika hujan deras turun selama 2 jam, genangan cepat terjadi dan cadangan air tanah dangkal menurun saat kemarau.",
+                infiltrate: 15,
+                risk: 90,
+                options: [
+                    {
+                        text: "Membangun lubang resapan biopori, sumur resapan, dan memperluas Ruang Terbuka Hijau",
+                        correct: true,
+                        infilChange: 60,
+                        riskChange: -55,
+                        feedback: "Sangat tepat! Biopori, sumur resapan, dan RTH memulihkan pori-pori resapan tanah sehingga air hujan masuk ke akuifer."
+                    },
+                    {
+                        text: "Menutup seluruh saluran air dan parit dengan cor beton permanen",
+                        correct: false,
+                        infilChange: -10,
+                        riskChange: 8,
+                        feedback: "Kurang tepat. Penutupan total saluran mengurangi daya tampung dan menyulitkan peresapan maupun pemeliharaan aliran."
+                    }
+                ]
+            },
+            {
+                title: "Pendangkalan Sungai & Danau Penampung Air",
+                badge: "Studi Kasus 3: Badan Air & Danau",
+                region: "Wilayah Danau Tempe / Dataran Banjir",
+                desc: "Erosi dari hulu membawa sedimentasi lumpur ke badan sungai dan danau sehingga kapasitas tampung air menurun dan luapan banjir musiman semakin meluas.",
+                infiltrate: 30,
+                risk: 80,
+                options: [
+                    {
+                        text: "Pengerukan sedimen terukur, perlindungan sempadan sungai, dan sabuk hijau (greenbelt)",
+                        correct: true,
+                        infilChange: 45,
+                        riskChange: -50,
+                        feedback: "Benar! Menjaga sempadan dan sabuk hijau menahan laju sedimentasi serta mempertahankan fungsi alami danau sebagai pengendali banjir."
+                    },
+                    {
+                        text: "Menimbun sempadan sungai dan dataran banjir untuk kavling komersial",
+                        correct: false,
+                        infilChange: -15,
+                        riskChange: 15,
+                        feedback: "Kurang tepat. Penyempitan sempadan menghilangkan ruang parkir air alami saat debit sungai meningkat."
+                    }
+                ]
+            },
+            {
+                title: "Degradasi Ekosistem Mangrove di Muara Hilir",
+                badge: "Studi Kasus 4: Zona Hilir & Pesisir",
+                region: "Wilayah Muara Sungai & Pesisir",
+                desc: "Kerusakan sabuk mangrove di muara DAS menyebabkan intrusi air laut masuk ke sumur warga dan memperparah genangan saat hujan bertemu pasang laut.",
+                infiltrate: 25,
+                risk: 82,
+                options: [
+                    {
+                        text: "Rehabilitasi hutan mangrove pesisir dan penataan tata ruang zona penyangga muara",
+                        correct: true,
+                        infilChange: 50,
+                        riskChange: -52,
+                        feedback: "Luar biasa! Ekosistem mangrove menjaga keseimbangan hidrologi muara, menahan abrasi, dan menekan intrusi air asin ke air tanah."
+                    },
+                    {
+                        text: "Membabat seluruh vegetasi muara untuk tambak intensif tanpa zona penyangga",
+                        correct: false,
+                        infilChange: -15,
+                        riskChange: 15,
+                        feedback: "Kurang tepat. Hilangnya sabuk mangrove menghilangkan penyangga alami ekosistem muara dan air tanah pesisir."
+                    }
+                ]
+            }
+        ];
+
+        let currentEcoIndex = 0;
+        let ecoAnswered = false;
+
+        function startEcoGame() {
+            switchTab('eco');
+            currentEcoIndex = 0;
+            loadEcoScenario(currentEcoIndex);
+        }
+
+        function loadEcoScenario(index) {
+            ecoAnswered = false;
+            const sc = ecoScenarios[index];
+            document.getElementById('ecoStepCounter').innerText = `Kasus ${index + 1} dari ${ecoScenarios.length}`;
+            document.getElementById('ecoScenarioBadge').innerText = sc.badge;
+            document.getElementById('ecoRegionTag').innerHTML = `<i class="fa-solid fa-location-dot text-amber-400 mr-1"></i> ${sc.region}`;
+            document.getElementById('ecoTitle').innerText = sc.title;
+            document.getElementById('ecoDescription').innerText = sc.desc;
+            document.getElementById('ecoFeedbackBox').classList.add('hidden');
+
+            updateEcoStats(sc.infiltrate, sc.risk);
+
+            const container = document.getElementById('ecoOptionsContainer');
+            container.innerHTML = '';
+
+            sc.options.forEach((opt, optIdx) => {
+                const btn = document.createElement('button');
+                btn.className = "btn-touch w-full text-left p-4 rounded-2xl bg-[#031d26] hover:bg-teal-950/70 border border-teal-500/30 text-xs sm:text-sm text-cyan-100 transition flex items-center justify-between gap-3";
+                btn.innerHTML = `<span>${opt.text}</span> <i class="fa-solid fa-chevron-right text-xs text-amber-400 flex-shrink-0"></i>`;
+                btn.onclick = () => handleEcoDecision(index, optIdx);
+                container.appendChild(btn);
+            });
+        }
+
+        function updateEcoStats(infil, risk) {
+            document.getElementById('statInfiltration').innerText = `${infil}%`;
+            document.getElementById('barInfiltration').style.width = `${infil}%`;
+            document.getElementById('statRisk').innerText = `${risk}%`;
+            document.getElementById('barRisk').style.width = `${risk}%`;
+        }
+
+        function handleEcoDecision(scIndex, optIndex) {
+            if (ecoAnswered) return;
+            ecoAnswered = true;
+
+            const sc = ecoScenarios[scIndex];
+            const opt = sc.options[optIndex];
+
+            const newInfil = Math.min(100, Math.max(5, sc.infiltrate + opt.infilChange));
+            const newRisk = Math.min(100, Math.max(5, sc.risk + opt.riskChange));
+            updateEcoStats(newInfil, newRisk);
+
+            const fbBox = document.getElementById('ecoFeedbackBox');
+            const fbTitle = document.getElementById('ecoFeedbackTitle');
+            const fbText = document.getElementById('ecoFeedbackText');
+            const nextBtn = document.getElementById('ecoNextBtn');
+
+            fbBox.classList.remove('hidden', 'bg-emerald-950/60', 'border-emerald-400/40', 'bg-rose-950/60', 'border-rose-400/40');
+
+            if (opt.correct) {
+                playSound('correct');
+                updateGlobalScore(35);
+                fbBox.classList.add('bg-emerald-950/60', 'border-emerald-400/40');
+                fbTitle.innerHTML = '<span class="text-emerald-300"><i class="fa-solid fa-circle-check mr-1.5"></i>Keputusan Tepat! (+35 Poin)</span>';
+            } else {
+                playSound('wrong');
+                fbBox.classList.add('bg-rose-950/60', 'border-rose-400/40');
+                fbTitle.innerHTML = '<span class="text-rose-300"><i class="fa-solid fa-circle-xmark mr-1.5"></i>Perlu Evaluasi Kebijakan</span>';
+            }
+
+            fbText.innerText = opt.feedback;
+
+            if (scIndex + 1 < ecoScenarios.length) {
+                nextBtn.innerHTML = 'Lanjut Kasus Berikutnya <i class="fa-solid fa-arrow-right ml-1"></i>';
+                nextBtn.onclick = () => {
+                    currentEcoIndex++;
+                    loadEcoScenario(currentEcoIndex);
+                };
+            } else {
+                progressState.level2Done = true;
+                updateBadgesUI();
+                nextBtn.innerHTML = 'Lencana DAS Guardian Diraih! Lanjut Kuis <i class="fa-solid fa-award ml-1"></i>';
+                nextBtn.onclick = () => startQuizGame();
+            }
+        }
+
+        // ==========================================
+        // 3. QUIZ EVALUASI (10 SOAL SESUAI TP & LK-2)
+        // ==========================================
+        const quizData = [
+            {
+                question: "1. Tahapan siklus air ketika air laut menguap, mengalami kondensasi menjadi awan, lalu langsung turun sebagai hujan di atas laut disebut...",
+                options: ["Siklus pendek", "Siklus sedang", "Siklus panjang", "Siklus tertutup"],
+                answer: 0,
+                explanation: "Siklus pendek terjadi sepenuhnya di atas wilayah laut tanpa melalui adveksi ke daratan."
+            },
+            {
+                question: "2. Proses pelepasan uap air ke atmosfer yang berasal dari jaringan vegetasi atau stomata daun tumbuhan dinamakan...",
+                options: ["Evaporasi", "Transpirasi", "Infiltrasi", "Sublimasi"],
+                answer: 1,
+                explanation: "Transpirasi adalah penguapan air dari makhluk hidup (terutama tumbuhan), sedangkan evaporasi berasal dari badan air terbuka."
+            },
+            {
+                question: "3. Perubahan wujud uap air menjadi titik-titik air pembentuk awan akibat penurunan suhu di atmosfer disebut...",
+                options: ["Adveksi", "Perkolasi", "Kondensasi", "Runoff"],
+                answer: 2,
+                explanation: "Kondensasi terjadi ketika uap air naik ke lapisan atmosfer yang lebih dingin hingga mengembun menjadi awan."
+            },
+            {
+                question: "4. Pergerakan massa awan secara horizontal dari atas lautan menuju wilayah daratan akibat tiupan angin disebut...",
+                options: ["Adveksi", "Intersepsi", "Presipitasi", "Infiltrasi"],
+                answer: 0,
+                explanation: "Adveksi merupakan transportasi horizontal uap air/awan oleh angin yang menghubungkan siklus laut dan daratan."
+            },
+            {
+                question: "5. Perbedaan utama antara siklus sedang dan siklus panjang terletak pada...",
+                options: [
+                    "Ada tidaknya proses evaporasi di laut",
+                    "Terbentuknya kristal es/salju dan gletser di pegunungan tinggi pada siklus panjang",
+                    "Hujan yang langsung jatuh di tengah samudra pada siklus panjang",
+                    "Tidak adanya aliran sungai menuju laut pada siklus sedang"
+                ],
+                answer: 1,
+                explanation: "Pada siklus panjang, uap air terbawa ke pegunungan tinggi hingga membeku menjadi salju/gletser sebelum mencair dan mengalir ke sungai."
+            },
+            {
+                question: "6. Proses peresapan air hujan dari permukaan tanah masuk ke pori-pori lapisan tanah bagian atas disebut...",
+                options: ["Runoff", "Evapotranspirasi", "Infiltrasi", "Kondensasi"],
+                answer: 2,
+                explanation: "Infiltrasi adalah masuknya air ke dalam tanah; gerakan vertikal lebih dalam menuju akuifer disebut perkolasi."
+            },
+            {
+                question: "7. Faktor geografis berikut yang paling mempercepat laju evaporasi pada suatu perairan adalah...",
+                options: [
+                    "Suhu udara rendah dan kelembapan sangat jenuh",
+                    "Intensitas penyinaran matahari tinggi dan kecepatan angin cukup",
+                    "Tutupan awan tebal sepanjang hari",
+                    "Tekanan udara sangat tinggi tanpa angin"
+                ],
+                answer: 1,
+                explanation: "Pemanasan radiasi matahari tinggi dan angin yang memindahkan uap air jenuh mempercepat laju penguapan."
+            },
+            {
+                question: "8. Alih fungsi hutan di wilayah hulu Daerah Aliran Sungai (DAS) menjadi lahan terbuka kedap air berdampak langsung pada...",
+                options: [
+                    "Meningkatnya infiltrasi dan cadangan air tanah",
+                    "Menurunnya limpasan permukaan (runoff)",
+                    "Meningkatnya limpasan permukaan (runoff) dan risiko banjir di hilir",
+                    "Berkurangnya erosi tanah di lereng gunung"
+                ],
+                answer: 2,
+                explanation: "Tanpa vegetasi, air hujan sulit meresap sehingga mengalir cepat di permukaan (runoff) memicu erosi dan banjir hilir."
+            },
+            {
+                question: "9. Tertahannya sebagian air hujan oleh tajuk dan dedaunan pepohonan sebelum mencapai permukaan tanah disebut...",
+                options: ["Intersepsi", "Perkolasi", "Adveksi", "Sublimasi"],
+                answer: 0,
+                explanation: "Intersepsi mengurangi energi kinetik tetes hujan yang menghantam tanah sehingga menekan erosi percik."
+            },
+            {
+                question: "10. Upaya konservasi hidrologi yang paling tepat diterapkan di kawasan perkotaan padat bangunan untuk mengurangi genangan adalah...",
+                options: [
+                    "Mengaspal seluruh halaman rumah agar bersih",
+                    "Pembuatan sumur resapan, lubang biopori, dan penambahan Ruang Terbuka Hijau",
+                    "Menutup semua saluran drainase dengan beton",
+                    "Membangun permukiman di bantaran sungai"
+                ],
+                answer: 1,
+                explanation: "Sumur resapan, biopori, dan RTH meningkatkan daya resap tanah perkotaan sehingga mengurangi limpasan air hujan."
+            }
+        ];
+
+        let currentQuizIndex = 0;
+        let quizTimerInterval = null;
+        let quizTimeLeft = 35;
+        let quizAnswered = false;
+
+        function startQuizGame() {
+            switchTab('quiz');
+            toggleQuizSubTab('quiz');
+            currentQuizIndex = 0;
+            loadQuizQuestion(currentQuizIndex);
+        }
+
+        function toggleQuizSubTab(tab) {
+            if (tab === 'quiz') {
+                document.getElementById('quiz-subview-quiz').classList.remove('hidden');
+                document.getElementById('quiz-subview-glosarium').classList.add('hidden');
+                document.getElementById('tabBtnQuiz').className = "btn-touch text-xs sm:text-sm px-4 py-2 rounded-xl bg-amber-400 text-slate-950 font-bold";
+                document.getElementById('tabBtnGlosarium').className = "btn-touch text-xs sm:text-sm px-4 py-2 rounded-xl bg-[#031d26] text-cyan-200 border border-teal-500/30 font-semibold";
+            } else {
+                document.getElementById('quiz-subview-quiz').classList.add('hidden');
+                document.getElementById('quiz-subview-glosarium').classList.remove('hidden');
+                document.getElementById('tabBtnQuiz').className = "btn-touch text-xs sm:text-sm px-4 py-2 rounded-xl bg-[#031d26] text-cyan-200 border border-teal-500/30 font-semibold";
+                document.getElementById('tabBtnGlosarium').className = "btn-touch text-xs sm:text-sm px-4 py-2 rounded-xl bg-amber-400 text-slate-950 font-bold";
+            }
+        }
+
+        function loadQuizQuestion(index) {
+            clearInterval(quizTimerInterval);
+            quizAnswered = false;
+            quizTimeLeft = 35;
+            document.getElementById('quizFeedbackBox').classList.add('hidden');
+            document.getElementById('quizTimer').innerHTML = `<i class="fa-regular fa-clock text-amber-400 mr-1"></i> ${quizTimeLeft}s`;
+
+            quizTimerInterval = setInterval(() => {
+                quizTimeLeft--;
+                document.getElementById('quizTimer').innerHTML = `<i class="fa-regular fa-clock text-amber-400 mr-1"></i> ${quizTimeLeft}s`;
+                if (quizTimeLeft <= 0) {
+                    clearInterval(quizTimerInterval);
+                    if (!quizAnswered) handleQuizAnswer(index, -1);
+                }
+            }, 1000);
+
+            const q = quizData[index];
+            document.getElementById('quizQuestionCount').innerText = `Soal ${index + 1} dari ${quizData.length}`;
+            document.getElementById('quizQuestionText').innerText = q.question;
+
+            const optionsElem = document.getElementById('quizOptions');
+            optionsElem.innerHTML = '';
+
+            q.options.forEach((optText, optIdx) => {
+                const btn = document.createElement('button');
+                btn.className = "btn-touch w-full text-left p-4 rounded-2xl bg-[#031d26] hover:bg-teal-950/70 border border-teal-500/30 text-xs sm:text-sm font-medium text-cyan-100 transition flex items-center gap-3";
+                btn.innerHTML = `<span class="w-8 h-8 rounded-xl bg-[#062b38] border border-amber-400/40 flex items-center justify-center text-xs text-amber-300 font-bold flex-shrink-0">${String.fromCharCode(65 + optIdx)}</span> <span>${optText}</span>`;
+                btn.onclick = () => handleQuizAnswer(index, optIdx);
+                optionsElem.appendChild(btn);
+            });
+        }
+
+        function handleQuizAnswer(qIndex, selectedOpt) {
+            if (quizAnswered) return;
+            quizAnswered = true;
+            clearInterval(quizTimerInterval);
+
+            const q = quizData[qIndex];
+            const isCorrect = selectedOpt === q.answer;
+
+            const fbBox = document.getElementById('quizFeedbackBox');
+            const fbTitle = document.getElementById('quizFeedbackTitle');
+            const fbExp = document.getElementById('quizFeedbackExplanation');
+            const nextBtn = document.getElementById('quizNextBtn');
+
+            fbBox.classList.remove('hidden', 'bg-emerald-950/60', 'border-emerald-400/40', 'bg-rose-950/60', 'border-rose-400/40');
+
+            if (isCorrect) {
+                playSound('correct');
+                updateGlobalScore(20);
+                fbBox.classList.add('bg-emerald-950/60', 'border-emerald-400/40');
+                fbTitle.innerHTML = '<span class="text-emerald-300"><i class="fa-solid fa-circle-check mr-1.5"></i>Jawaban Benar! (+20 Poin)</span>';
+            } else {
+                playSound('wrong');
+                fbBox.classList.add('bg-rose-950/60', 'border-rose-400/40');
+                const timeoutNote = selectedOpt === -1 ? 'Waktu Habis! ' : 'Kurang Tepat. ';
+                fbTitle.innerHTML = `<span class="text-rose-300"><i class="fa-solid fa-circle-xmark mr-1.5"></i>${timeoutNote}Jawaban benar: ${q.options[q.answer]}</span>`;
+            }
+
+            fbExp.innerText = q.explanation;
+
+            if (qIndex + 1 < quizData.length) {
+                nextBtn.innerHTML = 'Soal Berikutnya <i class="fa-solid fa-arrow-right ml-1"></i>';
+                nextBtn.onclick = () => {
+                    currentQuizIndex++;
+                    loadQuizQuestion(currentQuizIndex);
+                };
+            } else {
+                progressState.level3Done = true;
+                updateBadgesUI();
+                nextBtn.innerHTML = 'Selesai & Buka Sertifikat <i class="fa-solid fa-trophy ml-1"></i>';
+                nextBtn.onclick = () => {
+                    switchTab('menu');
+                    openResultModal();
+                };
+            }
+        }
+
+        // ==========================================
+        // 4. SERTIFIKAT DIGITAL & UNDUH PNG
+        // ==========================================
+        function getPredikat(score) {
+            if (score >= 380) return "Hydrology Master (Sangat Baik)";
+            if (score >= 250) return "DAS Guardian (Baik)";
+            if (score >= 120) return "Cycle Explorer (Cukup)";
+            return "Penjelajah Hidrologi";
+        }
+
+        function openResultModal() {
+            const rawName = document.getElementById('studentNameInput').value.trim();
+            const studentName = rawName || "Penjelajah Hidrologi Kelas X";
+            document.getElementById('certStudentName').innerText = studentName;
+            document.getElementById('certTotalScore').innerText = `${globalScore} Poin`;
+            document.getElementById('certRank').innerText = getPredikat(globalScore);
+            openModal('resultModal');
+        }
+
+        function downloadCertificatePNG() {
+            const rawName = document.getElementById('studentNameInput').value.trim();
+            const studentName = rawName || "Penjelajah Hidrologi Kelas X";
+            const predikat = getPredikat(globalScore);
+
+            const certCanvas = document.createElement('canvas');
+            certCanvas.width = 1000;
+            certCanvas.height = 650;
+            const c = certCanvas.getContext('2d');
+
+            // Latar Ocean Teal
+            const grad = c.createLinearGradient(0, 0, 1000, 650);
+            grad.addColorStop(0, '#031d26');
+            grad.addColorStop(0.5, '#006680');
+            grad.addColorStop(1, '#04232e');
+            c.fillStyle = grad;
+            c.fillRect(0, 0, 1000, 650);
+
+            // Bingkai Emas
+            c.strokeStyle = '#FFB300';
+            c.lineWidth = 8;
+            c.strokeRect(28, 28, 944, 594);
+
+            c.textAlign = 'center';
+            c.fillStyle = '#FFB300';
+            c.font = 'bold 22px Poppins, sans-serif';
+            c.fillText('SERTIFIKAT PENCAPAIAN PEMBELAJARAN DIGITAL', 500, 105);
+
+            c.fillStyle = '#E0F7FA';
+            c.font = 'bold 34px Poppins, sans-serif';
+            c.fillText('HydroQuest: Petualangan Siklus Hidrologi', 500, 155);
+
+            c.fillStyle = '#94a3b8';
+            c.font = '18px Poppins, sans-serif';
+            c.fillText('Diberikan kepada:', 500, 225);
+
+            c.fillStyle = '#FFFFFF';
+            c.font = 'bold 42px Poppins, sans-serif';
+            c.fillText(studentName, 500, 285);
+
+            c.fillStyle = '#E0F7FA';
+            c.font = '20px Poppins, sans-serif';
+            c.fillText(`Total Skor: ${globalScore} Poin  |  Predikat: ${predikat}`, 500, 355);
+
+            c.fillStyle = '#cbd5e1';
+            c.font = '16px Poppins, sans-serif';
+            c.fillText('Mata Pelajaran Geografi Kelas X (Fase E) • Materi Siklus Air & Konservasi DAS', 500, 415);
+
+            c.fillStyle = '#FFB300';
+            c.font = 'bold 17px Poppins, sans-serif';
+            c.fillText('Guru Pengampu: Nuraeni, S.Pd.Gr. • UPT SMAN 9 Sidenreng Rappang', 500, 520);
+
+            const link = document.createElement('a');
+            link.download = `Sertifikat_HydroQuest_${studentName.replace(/\s+/g, '_')}.png`;
+            link.href = certCanvas.toDataURL('image/png');
+            link.click();
+        }
+    </script>
+</body>
+</html>
